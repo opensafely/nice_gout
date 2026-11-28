@@ -408,7 +408,7 @@ program define cox_model, rclass
 }
 
 	**Standardised adjusted risk at 5 years
-	if strpos("`model_label'", "Unadjusted") == 1 {
+	if strpos("`model_label'", "Unadjusted") != 1 {
 
 		tempvar baseline_survival focal_original xb risk_cf
 
@@ -1612,13 +1612,11 @@ foreach outcome of local outcomes {
 			}
 		}
 						
-		/*
 	    ****Run Fine-Gray competing-risk models (stcprep) for primary model and exposure
 		if "`outcome'" == "`primary_outcome'" & "`exposure'" == "`primary_exposure'" {
 			local model_terms i.`exposure' `patient_predictors_core' `patient_predictors_extra'
 				competing_risk_model_stc `"`model_terms'"' `"i.`exposure'"' `"`outcome'"' `"`outlabel'"' `"Fine-Gray extra"' `"death_compete"'
 		}
-		*/
 		
 		****Output KM and loglog plots
 		levelsof `exposure' if !missing(`exposure') & _st == 1, local(levels)
@@ -1741,7 +1739,7 @@ foreach outcome of local outcomes {
 		else {
 			di as text "No non-redacted follow-up beyond time zero; skipping KM and log-log plots."
 		}
-/*
+		
 		****Run multiply imputed models for primary model
 		if "`outcome'" == "`primary_outcome'" & "`exposure'" == "`primary_exposure'" {
 			
@@ -1770,7 +1768,7 @@ foreach outcome of local outcomes {
 			mi register regular `exposure' `landmark_date' age_land_decile sex diabetes_land heart_failure_land chd_land cva_land hypertension_land alcohol_land diuretic_land sglt2_land ace_arb_land stop_date fail na_hazard practice_id
 						
 			*****Multiple imputation by chained equations // Limit categorical regression iterations; show ethnicity diagnostics
-			capture noisily mi impute chained (ologit) imd (mlogit, augment) ethnicity (mlogit, augment) smoke (pmm, knn(5)) bmi_value urate_before_ult_value egfr_before_ult_value = i.`exposure' age_land_decile i.sex i.diabetes_land i.heart_failure_land i.chd_land i.cva_land i.hypertension_land i.alcohol_land i.diuretic_land i.sglt2_land i.ace_arb_land fail na_hazard, add(10) burnin(10) rseed(12345)
+			capture noisily mi impute chained (ologit) imd (mlogit, augment) ethnicity (mlogit, augment) smoke (pmm, knn(5)) bmi_value urate_before_ult_value egfr_before_ult_value = i.`exposure' age_land_decile i.sex i.diabetes_land i.heart_failure_land i.chd_land i.cva_land i.hypertension_land i.alcohol_land i.diuretic_land i.sglt2_land i.ace_arb_land fail na_hazard, add(20) burnin(10) rseed(12345)
 		    
 			*****Skip MI models if imputation fails
 			local mi_rc = _rc
@@ -1793,7 +1791,6 @@ foreach outcome of local outcomes {
 			*****Restore dataset before MI
 			quietly use `pre_mi', clear
 		}
-	*/	
 	}
 }
 	
