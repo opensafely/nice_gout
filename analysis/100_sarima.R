@@ -145,6 +145,24 @@ for (j in 1:length(disease_list)) {
       text(0.5, 0.5, "Insufficient data for SARIMA model", cex = 1.3)
       dev.off()
       
+      # Export empty CSV if insufficient data for forecasting
+      write.csv(
+        data.frame(
+          plot_date = character(),
+          disease = character(),
+          disease_full = character(),
+          observed = numeric(),
+          observed_ma = numeric(),
+          expected = numeric(),
+          expected_ma = numeric(),
+          lower = numeric(),
+          upper = numeric(),
+          intervention_date = character()
+        ),
+        paste0("output/tables/forecast_sarima_", var, "_", dis, ".csv"),
+        row.names = FALSE
+      )
+      
       next
     }
     
@@ -401,6 +419,26 @@ for (j in 1:length(disease_list)) {
     
     print(c1)
     
+    # Export the aggregate data used in the figure
+    df_new %>%
+      transmute(
+        plot_date = format(mo_year_diagn, "%Y-%m"),
+        disease,
+        disease_full,
+        observed = .data[[var]],
+        observed_ma = moving_average,
+        expected = ifelse(mo_year_diagn >= intervention_date, mean, NA_real_),
+        expected_ma = ifelse(mo_year_diagn >= intervention_date, mean_ma, NA_real_),
+        lower = ifelse(mo_year_diagn >= intervention_date, lower, NA_real_),
+        upper = ifelse(mo_year_diagn >= intervention_date, upper, NA_real_),
+        intervention_date = format(intervention_date, "%Y-%m-%d")
+      ) %>%
+      write.csv(
+        paste0("output/tables/forecast_sarima_", var, "_", dis, ".csv"),
+        row.names = FALSE,
+        na = ""
+      )
+    
     # Calculate absolute and relative differences between observed and expected values at different time intervals
     a<- c(n_preintervention, (n_preintervention + 12), (n_preintervention + 24), (n_preintervention + 36), n_preintervention)
     b<- c((n_preintervention + 12), (n_preintervention + 24), (n_preintervention + 36), max_index, max_index)
@@ -563,6 +601,26 @@ for (j in 1:length(disease_list)) {
       ggsave(filename = paste0("output/figures/prophet_", var, "_", dis, ".svg"), plot = c_prophet, width = 8, height = 5, device = "svg")
       
       print(c_prophet)
+      
+      # Export the aggregate data used in the figure
+      df_new2 %>%
+        transmute(
+          plot_date = format(mo_year_diagn, "%Y-%m"),
+          disease,
+          disease_full,
+          observed = .data[[var]],
+          observed_ma = moving_average,
+          expected = ifelse(mo_year_diagn >= intervention_date, mean, NA_real_),
+          expected_ma = ifelse(mo_year_diagn >= intervention_date, mean_ma, NA_real_),
+          lower = ifelse(mo_year_diagn >= intervention_date, lower, NA_real_),
+          upper = ifelse(mo_year_diagn >= intervention_date, upper, NA_real_),
+          intervention_date = format(intervention_date, "%Y-%m-%d")
+        ) %>%
+        write.csv(
+          paste0("output/tables/forecast_prophet_", var, "_", dis, ".csv"),
+          row.names = FALSE,
+          na = ""
+        )
       
       # Calculate absolute and relative differences between observed and expected values for Prophet at different time intervals
       a<- c(n_preintervention, (n_preintervention + 12), (n_preintervention + 24), (n_preintervention + 36), n_preintervention)

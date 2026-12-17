@@ -86,6 +86,14 @@ set scheme plotplainblind
 
 *Single line figures for full cohort (month year variables) ==================================*/
 
+**File to store primary ITSA results for the subsequent report
+tempname reportpost
+tempfile reportresults
+
+postfile `reportpost' str32 table str80 outcome str8 term ///
+    double estimate ci_lower ci_upper p_value ///
+    using `reportresults', replace
+
 **File to store sensitivity results
 tempname senspost
 tempfile sensresults
@@ -234,6 +242,10 @@ foreach table in flare_blood ultrisk posttarget postult atultinitiation postdiag
 		***Temporal plot over study period (scatter with moving average)
 		twoway scatter prop month_year, ytitle("`ytitle'", size(medsmall)) color(emerald%30) msymbol(circle) || line prop_ma month_year, lcolor(emerald) lstyle(solid) yscale(range(`ymin' `ymax')) ylabel(`ymin'(`ystep')`ymax', `format' nogrid labsize(small)) xaxis(1 2) xtitle("`xtitle'", size(medsmall) margin(medsmall) axis(2)) xlabel(`xlabel', nogrid labsize(small) axis(2)) xlabel($intervention "NICE Guideline", axis(1) labsize(small) labcolor(navy)) xtitle("", axis(1)) xscale(noline axis(1)) title("", size(medium) margin(b=2)) xline($intervention) legend(off) xsize(16) ysize(9) name("`outcome'", replace) saving("$projectdir/output/figures/temporal_plot_`outcome'.gph", replace)
 		graph export "$projectdir/output/figures/temporal_plot_`table'_`outcome'.$img", replace width(5000)
+		
+		**Export the aggregate data used in the figure
+		gen plot_date = string(month_year, "%tmCCYY-NN")
+		export delimited plot_date outcome_name outcome_desc prop prop_ma using "$projectdir/output/tables/temporal_plot_`table'_`outcome'.csv", replace
 
 		**ITSA graphs
 				
@@ -342,6 +354,19 @@ foreach table in flare_blood ultrisk posttarget postult atultinitiation postdiag
 				local lci_post = 12*r(lb)
 				local uci_post = 12*r(ub)
 				local p_post: display %5.3f r(p)
+				
+				****Store primary ITSA results 
+				if "`analysis'" == "primary" {
+					local report_p_post = r(p)
+					local report_p_step = 2*ttail(e(df_r), abs(_b[1.post] / _se[1.post]))
+					local report_p_pre = 2*ttail(e(df_r), abs(_b[t] / _se[t]))
+					local report_p_chg = 2*ttail(e(df_r), abs(_b[c.t_post] / _se[c.t_post]))
+
+					foreach term in step pre post chg {
+						post `reportpost' ("`table'") ("`outcome'") ("`term'") ///
+							(`b_`term'') (`lci_`term'') (`uci_`term'') (`report_p_`term'')
+					}
+				}
 
 				****Formatting
 				local f_pre: display %9.2f `b_pre'
@@ -410,6 +435,9 @@ foreach table in flare_blood ultrisk posttarget postult atultinitiation postdiag
 				text(`ybox' `xbox' `boxlines', place(e) just(left) box bcolor(white) margin(small) size(small) linegap(1)) ///
 				name("`graphname'", replace)
 				graph export "$projectdir/output/figures/temporal_plot_`table'_`outcome'_itsa`suffix'.$img", replace width(5000)
+				
+				**Export the aggregate data used in the figure
+				export delimited plot_date outcome_name outcome_desc prop yhat post if e(sample) using "$projectdir/output/tables/temporal_plot_`table'_`outcome'_itsa`suffix'.csv", replace
 				
 				if "`analysis'" == "primary" {
 					actest, lag(18)
@@ -484,6 +512,11 @@ foreach table in flare_blood ultrisk posttarget postult atultinitiation postdiag
 		restore
 	}
 }
+
+**Export primary ITSA results
+postclose `reportpost'
+use `reportresults', clear
+export delimited using "$projectdir/output/tables/itsa_primary.csv", replace
 
 postclose `senspost'
 
@@ -582,9 +615,9 @@ foreach table in flare_blood ultrisk posttarget postult atultinitiation postdiag
 				continue
 			}
 
-			***Optional: replace demographic levels with 0 where >50% of proportions are missing
+			***Optional: replace demographic levels to missing where >50% of proportions are missing
 			bysort demog_level: egen prop_missing = mean(missing(prop))
-			replace prop = 0 if prop_missing > 0.5
+			replace prop = . if prop_missing > 0.5
 			drop prop_missing
 	
 			***Convert date format
@@ -761,6 +794,11 @@ foreach table in flare_blood ultrisk posttarget postult atultinitiation postdiag
 			***Build plots
 			twoway `plots' ytitle("`ytitle'", size(medsmall)) yscale(range(`ymin' `ymax')) ylabel(`ymin'(`ystep')`ymax', `format' nogrid labsize(small)) xaxis(1 2) xtitle("`xtitle'", size(medsmall) margin(medsmall) axis(2)) xlabel(`xlabel', nogrid labsize(small) axis(2)) xlabel($intervention "NICE Guideline", axis(1) labsize(small) labcolor(navy)) xtitle("", axis(1)) xscale(noline axis(1)) title("", size(medium) margin(b=2)) xline($intervention) legend(region(fcolor(white%0)) title("`legtitle'", size(small) margin(b=1)) order(`legorder') `leglabels') xsize(16) ysize(9) name(`gname', replace) saving("$projectdir/output/figures/temporal_plot_`table'_`outcome'_`demog_var'.gph", replace)
 			graph export "$projectdir/output/figures/temporal_plot_`table'_`outcome'_`demog_var'.$img", replace width(5000)
+			
+			**Export the aggregate data used in the figure
+			gen plot_date = string(month_year, "%tmCCYY-NN")
+			export delimited plot_date outcome_name outcome_desc demog_group demog_level prop prop_ma using "$projectdir/output/tables/temporal_plot_`table'_`outcome'_`demog_var'.csv", replace
+			drop plot_date
 		}	
 	}	
 }
@@ -886,6 +924,11 @@ foreach table in febux_mace {
 		***Temporal plot over study period (scatter with moving average)
 		twoway connected prop month_year, ytitle("`ytitle'", size(medsmall)) mcolor(emerald%30) msymbol(circle) lcolor(emerald) lstyle(solid) yscale(range(`ymin' `ymax')) ylabel(`ymin'(`ystep')`ymax', `format' nogrid labsize(small)) xaxis(1 2) xtitle("`xtitle'", size(medsmall) margin(medsmall) axis(1)) xlabel(`xlabel', nogrid labsize(small) axis(1)) xlabel($intervention_year "NICE Guideline", axis(2) labsize(small) labcolor(navy) nogrid) xtitle("", axis(2)) xscale(noline axis(2)) title("", size(medium) margin(b=2)) xline($intervention_year) legend(off) xsize(16) ysize(9) name("`outcome'", replace) saving("$projectdir/output/figures/temporal_plot_`outcome'_year.gph", replace)
 		graph export "$projectdir/output/figures/temporal_plot_`table'_`outcome'_year.$img", replace width(5000)
+		
+		**Export the aggregate data used in the figure
+		gen plot_date = string(month_year, "%04.0f")
+		export delimited plot_date outcome_name outcome_desc prop using "$projectdir/output/tables/temporal_plot_`table'_`outcome'_year.csv", replace
+		drop plot_date
 
 		restore
 	}
@@ -1309,6 +1352,11 @@ foreach table in postdiagnosis {
 		***Build plots
 		twoway `plots' ytitle("`ytitle'", size(medsmall)) yscale(range(`ymin' `ymax')) ylabel(`ymin'(`ystep')`ymax', `format' nogrid labsize(small)) xaxis(1 2) xtitle("`xtitle'", size(medsmall) margin(medsmall) axis(2)) xlabel(`xlabel', nogrid labsize(small) axis(2)) xlabel($intervention "NICE Guideline", axis(1) labsize(small) labcolor(navy)) xtitle("", axis(1)) xscale(noline axis(1)) title("", size(medium) margin(b=2)) xline($intervention) legend(order(`legorder') `leglabels') xsize(16) ysize(9) name("`table'_`group'", replace) saving("$projectdir/output/figures/temporal_plot_`table'_`group'.gph", replace)
 		graph export "$projectdir/output/figures/temporal_plot_`table'_`group'.$img", replace width(5000)
+		
+		**Export the aggregate data used in the figure
+		gen plot_date = string(month_year, "%tmCCYY-NN")
+		export delimited plot_date outcome_name outcome_desc prop prop_ma using "$projectdir/output/tables/temporal_plot_`table'_`group'.csv", replace
+		drop plot_date
 	}
 }
 
@@ -1480,6 +1528,11 @@ foreach table in postult {
 		***Build plots
 		twoway `plots' ytitle("`ytitle'", size(medsmall)) yscale(range(`ymin' `ymax')) ylabel(`ymin'(`ystep')`ymax', `format' nogrid labsize(small)) xaxis(1 2) xtitle("`xtitle'", size(medsmall) margin(medsmall) axis(2)) xlabel(`xlabel', nogrid labsize(small) axis(2)) xlabel($intervention "NICE Guideline", axis(1) labsize(small) labcolor(navy)) xtitle("", axis(1)) xscale(noline axis(1)) title("", size(medium) margin(b=2)) xline($intervention) legend(order(`legorder') `leglabels' title("`legtitle'", size(small) margin(b=1))) xsize(16) ysize(9) name("`table'_`group'", replace) saving("$projectdir/output/figures/temporal_plot_`table'_`group'.gph", replace)
 		graph export "$projectdir/output/figures/temporal_plot_`table'_`group'.$img", replace width(5000)
+		
+		**Export the aggregate data used in the figure
+		gen plot_date = string(month_year, "%tmCCYY-NN")
+		export delimited plot_date outcome_name outcome_desc prop prop_ma using "$projectdir/output/tables/temporal_plot_`table'_`group'.csv", replace
+		drop plot_date
 	}
 }
 
@@ -1513,10 +1566,9 @@ foreach table in ult_drug flares {
 	keep if inrange(month_year, $studystart, $studyend)
 	
 	***Skip outcome if no observed proportions remain
-	quietly count if !missing(prop, month_year)
+	quietly count if !missing(month_year)
 	if r(N) == 0 {
 		di as text "Skipping `table' / `outcome': no observed proportions"
-		restore
 		continue
 	}
 	
@@ -1650,6 +1702,11 @@ foreach table in ult_drug flares {
 	***Build plots
     twoway `plots' ytitle("`ytitle'", size(medsmall)) ylabel(0(10)100, `format' nogrid labsize(small)) yscale(range(0(20)100)) xaxis(1 2) xtitle("`xtitle'", size(medsmall) margin(medsmall) axis(2)) xlabel(`xlabel', nogrid labsize(small) axis(2)) xlabel($intervention "NICE Guideline", axis(1) labsize(small) labcolor(navy)) xtitle("", axis(1)) xscale(noline axis(1)) title("", size(medium) margin(b=2)) xline($intervention) legend(order(`legorder') `leglabels') xsize(16) ysize(9) name("`table'_`outcome_group'", replace) saving("$projectdir/output/figures/temporal_plot_`table'_`outcome_group'.gph", replace)
 	graph export "$projectdir/output/figures/temporal_plot_`table'_`outcome_group'.$img", replace width(5000)
+	
+	**Export the aggregate data used in the figure
+	gen plot_date = string(month_year, "%tmCCYY-NN")
+	export delimited plot_date outcome_name outcome_desc prop prop_ma if outcome_name == "`outcome_group'" using "$projectdir/output/tables/temporal_plot_`table'_`outcome_group'.csv", replace
+	drop plot_date
 	}
 }
 

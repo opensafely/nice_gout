@@ -191,6 +191,8 @@ if incidence == "yes":
       moderately_sensitive:
         log1: logs/incidence_graphs.log
         table1: output/tables/arima_standardised.csv
+        table2: output/tables/inc_*.csv
+        table3: output/tables/prev_*.csv
         figure1: output/figures/inc_*.svg
         figure2: output/figures/prev_*.svg
 
@@ -203,6 +205,7 @@ if incidence == "yes":
         figure1: output/figures/auto_residuals_*.svg
         figure2: output/figures/sarima_*.svg
         table1: output/tables/change_incidence_byyear.csv
+        table2: output/tables/forecast_*.csv
   """
 
 yaml_incidence = yaml_incidence_template.format(needs_list=needs_list)
@@ -292,6 +295,8 @@ yaml_footer = f"""
         log1: logs/temporal_plots.log   
         figure1: output/figures/temporal_plot_*.svg
         table1: output/tables/itsa_sensitivity.csv
+        table2: output/tables/temporal_plot_*.csv
+        table3: output/tables/itsa_primary.csv
 
   logistic_models:
     run: stata-mp:v1 analysis/600_logistic_models.do "{primary_disease}"
